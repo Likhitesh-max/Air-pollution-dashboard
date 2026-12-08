@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AeroPulse AI — Air Pollution Intelligence Dashboard</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="ambient-glow" id="ambientGlow"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
+          <circle cx="16" cy="16" r="13" stroke="currentColor" stroke-width="2" stroke-opacity="0.35"/>
+          <path d="M7 18c3-6 6-6 9 0s6 6 9 0" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+          <circle cx="16" cy="10" r="2.2" fill="currentColor"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">AeroPulse <span class="badge-ai">AI</span></div>
+        <div class="brand-sub">Atmospheric Telemetry &amp; Predictive Airshed Intelligence</div>
+      </div>
+    </div>
+
+    <div class="controls-bar">
+      <div class="search-wrap">
+        <input
+          id="citySearchInput"
+          type="text"
+          placeholder="Search city (Tokyo, London, Mumbai)..."
+          autocomplete="off"
+          aria-label="Search city"
+        />
+        <div id="searchDropdown" class="search-dropdown hidden"></div>
+      </div>
+
+      <div class="select-group">
+        <label for="scenarioSelect" class="sr-only">Simulation Scenario</label>
+        <select id="scenarioSelect" title="Telemetry Mode / AI Stress-Test Scenario">
+          <option value="live">Live Telemetry</option>
+          <option value="inversion">Sim: Thermal Inversion</option>
+          <option value="wildfire">Sim: Wildfire Plume</option>
+          <option value="clean_front">Sim: Clean Coastal Front</option>
+        </select>
+      </div>
+
+      <button id="refreshBtn" class="btn btn-secondary" title="Refresh live telemetry">
+        <span class="refresh-icon">&#x21bb;</span> Refresh
+      </button>
+
+      <label class="toggle-pill" title="Auto-refresh every 60 seconds">
+        <input type="checkbox" id="autoRefreshToggle" checked />
+        <span>Live 60s</span>
+      </label>
+
+      <button id="settingsBtn" class="btn btn-ghost" title="Configure optional Gemini API key">
+        AI Settings
+      </button>
+    </div>
+  </header>
+
+  <nav class="quick-cities" aria-label="Featured cities">
+    <span class="quick-label">Airsheds:</span>
+    <div id="quickCityPills" class="pill-row"></div>
+    <div class="status-meta">
+      <span id="dataSourceBadge" class="meta-badge">Connecting...</span>
+      <span id="aiModeBadge" class="meta-badge meta-ai">Local ML Engine</span>
+      <span id="lastUpdatedText" class="meta-time">--</span>
+    </div>
+  </nav>
+
+  <main class="dashboard-grid">
+    <!-- Row 1: Hero AQI Gauge + Pollutant Cards + AI Executive Briefing -->
+    <section class="card hero-aqi" id="aqiHeroCard">
+      <div class="card-header">
+        <div>
+          <h2 id="selectedCityTitle">Loading...</h2>
+          <p class="card-subtitle" id="selectedCoords">--</p>
+        </div>
+        <span id="aqiCategoryBadge" class="aqi-pill">--</span>
+      </div>
+
+      <div class="gauge-layout">
+        <div class="gauge-ring-wrap">
+          <svg viewBox="0 0 180 180" class="aqi-gauge-svg">
+            <defs>
+              <linearGradient id="gaugeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="var(--aqi-accent)" stop-opacity="1" />
+                <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.85" />
+              </linearGradient>
+            </defs>
+            <circle cx="90" cy="90" r="72" class="gauge-track" />
+            <circle cx="90" cy="90" r="72" class="gauge-fill" id="gaugeFillCircle" />
+          </svg>
+          <div class="gauge-center">
+            <div class="gauge-label">US AQI</div>
+            <div class="gauge-value" id="heroAqiValue">--</div>
+            <div class="gauge-sub" id="heroEuAqi">EU AQI: --</div>
+          </div>
+        </div>
+
+        <div class="hero-metrics">
+          <div class="hero-stat">
+            <span class="stat-label">Dominant Pollutant</span>
+            <strong class="stat-val" id="dominantPollutant">--</strong>
+          </div>
+          <div class="hero-stat">
+            <span class="stat-label">6h AI Trend</span>
+            <strong class="stat-val" id="trend6hText">--</strong>
+          </div>
+          <div class="hero-stat">
+            <span class="stat-label">Dispersion / Stagnation</span>
+            <strong class="stat-val" id="stagnationRiskText">--</strong>
+          </div>
+          <div class="hero-stat">
+            <span class="stat-label">Best Outdoor Window</span>
+            <strong class="stat-val" id="bestWindowText">--</strong>
+          </div>
+        </div>
+      </div>
+
+      <p class="health-guidance" id="healthGuidanceText">Fetching atmospheric conditions...</p>
+    </section>
+
+    <section class="card pollutants-panel">
+      <div class="card-header">
+        <div>
+          <h3>Pollutant Concentrations</h3>
+          <p class="card-subtitle">Real-time concentrations vs WHO 24h reference thresholds</p>
+        </div>
+        <span class="meta-badge">Surface &mu;g/m&sup3;</span>
+      </div>
+      <div id="pollutantGrid" class="pollutant-grid"></div>
+
+      <div class="meteo-strip" id="meteoStrip">
+        <div class="meteo-item">
+          <span class="meteo-label">Wind</span>
+          <div class="wind-val">
+            <span id="windArrow" class="wind-arrow" aria-hidden="true">&#x2191;</span>
+            <strong id="windSpeedVal">--</strong>
+          </div>
+        </div>
+        <div class="meteo-item">
+          <span class="meteo-label">Temp</span>
+          <strong id="tempVal">--</strong>
+        </div>
+        <div class="meteo-item">
+          <span class="meteo-label">Humidity</span>
+          <strong id="humidityVal">--</strong>
+        </div>
+        <div class="meteo-item">
+          <span class="meteo-label">Pressure</span>
+          <strong id="pressureVal">--</strong>
+        </div>
+        <div class="meteo-item">
+          <span class="meteo-label">UV Index</span>
+          <strong id="uvVal">--</strong>
+        </div>
+      </div>
+    </section>
+
+    <section class="card ai-briefing-card">
+      <div class="card-header">
+        <div>
+          <h3>AI Atmospheric Briefing</h3>
+          <p class="card-subtitle">Automated synthesis &amp; actionable guidance</p>
+        </div>
+        <span class="pulse-chip">LIVE AI</span>
+      </div>
+
+      <div class="briefing-summary" id="aiSummaryText">Analyzing telemetry...</div>
+      <div id="geminiBriefingBox" class="gemini-box hidden"></div>
+
+      <div class="tabs-row">
+        <button class="tab-btn active" data-tab="health">Health Advisories</button>
+        <button class="tab-btn" data-tab="policy">City Mitigation</button>
+      </div>
+      <ul id="recommendationsList" class="action-list"></ul>
+    </section>
+
+    <!-- Row 2: 48h History + 24h AI Forecast Chart & Hyperlocal Airshed Map -->
+    <section class="card chart-card span-2">
+      <div class="card-header">
+        <div>
+          <h3>48h Telemetry &amp; 24h AI Forecast</h3>
+          <p class="card-subtitle">Observed history, diurnal Holt-trend forecast, P10-P90 confidence band &amp; detected spikes</p>
+        </div>
+        <div class="chart-controls">
+          <button class="metric-tab active" data-metric="us_aqi">US AQI</button>
+          <button class="metric-tab" data-metric="pm2_5">PM2.5</button>
+          <button class="metric-tab" data-metric="nitrogen_dioxide">NO2</button>
+          <button class="metric-tab" data-metric="ozone">O3</button>
+        </div>
+      </div>
+      <div class="chart-container" id="forecastChartWrap">
+        <svg id="forecastChartSvg" class="forecast-svg" role="img" aria-label="Air quality history and 24-hour AI forecast chart"></svg>
+        <div id="chartTooltip" class="chart-tooltip hidden"></div>
+      </div>
+      <div class="chart-legend">
+        <span><i class="dot dot-obs"></i> Observed (48h)</span>
+        <span><i class="dot dot-fc"></i> AI Forecast (24h)</span>
+        <span><i class="band-sample"></i> P10-P90 Uncertainty</span>
+        <span><i class="dot dot-anom"></i> Anomaly Spike</span>
+      </div>
+    </section>
+
+    <section class="card map-card">
+      <div class="card-header">
+        <div>
+          <h3>Airshed Sensor Network</h3>
+          <p class="card-subtitle">7 hyperlocal nodes &amp; live wind dispersion vectors</p>
+        </div>
+        <span class="meta-badge" id="stationCountBadge">7 Online</span>
+      </div>
+      <div class="airshed-map-wrap">
+        <canvas id="airshedMapCanvas" width="460" height="290"></canvas>
+        <div id="stationHoverInfo" class="station-pill-info">Click or hover a station node to inspect</div>
+      </div>
+      <div id="stationList" class="station-list"></div>
+    </section>
+
+    <!-- Row 3: Source Attribution, Anomaly Feed & AI Copilot -->
+    <section class="card attribution-card">
+      <div class="card-header">
+        <div>
+          <h3>AI Source Attribution</h3>
+          <p class="card-subtitle">Estimated emission shares from multi-pollutant ratios</p>
+        </div>
+      </div>
+      <div id="sourceStackedBar" class="stacked-bar"></div>
+      <div id="sourceBreakdown" class="source-list"></div>
+    </section>
+
+    <section class="card anomalies-card">
+      <div class="card-header">
+        <div>
+          <h3>Anomaly Detection Feed</h3>
+          <p class="card-subtitle">Rolling Z-score (&ge; 2.0&sigma;) &amp; rapid surge detector</p>
+        </div>
+        <span id="anomalyCountBadge" class="meta-badge">0 Alerts</span>
+      </div>
+      <div id="anomalyFeed" class="anomaly-feed"></div>
+    </section>
+
+    <section class="card copilot-card">
+      <div class="card-header">
+        <div>
+          <h3>AeroPulse AI Copilot</h3>
+          <p class="card-subtitle">Ask questions grounded in live sensor &amp; forecast data</p>
+        </div>
+      </div>
+      <div id="chatMessages" class="chat-messages">
+        <div class="chat-msg bot">
+          Hello! I am monitoring live air quality telemetry. Ask me about outdoor safety, forecast peaks, emission sources, or recent spikes.
+        </div>
+      </div>
+      <div class="prompt-chips">
+        <button class="chip-btn" data-q="Is it safe to exercise outdoors right now?">Safe to run?</button>
+        <button class="chip-btn" data-q="What is causing the current pollution levels?">Top sources?</button>
+        <button class="chip-btn" data-q="Summarize the 24-hour forecast and peak hours.">24h forecast?</button>
+        <button class="chip-btn" data-q="Were any air quality anomalies detected?">Anomalies?</button>
+      </div>
+      <form id="chatForm" class="chat-input-row">
+        <input id="chatInput" type="text" placeholder="Ask about air quality, health risk, or forecast..." autocomplete="off" />
+        <button type="submit" class="btn btn-primary">Ask AI</button>
+      </form>
+    </section>
+  </main>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="settingsTitle">AI Engine Settings</h3>
+        <button id="closeSettingsBtn" class="btn-icon" aria-label="Close">&times;</button>
+      </div>
+      <p class="modal-desc">
+        AeroPulse works out of the box using its built-in Python ML forecasting, anomaly detection, and source attribution engine.
+        Optionally supply a Gemini API key (stored in your browser session only) to enable LLM-written atmospheric briefings and conversational answers.
+      </p>
+      <label class="field-label" for="geminiKeyInput">Gemini API Key (Optional)</label>
+      <input id="geminiKeyInput" type="password" class="modal-input" placeholder="AIza..." />
+      <div class="modal-actions">
+        <button id="clearKeyBtn" class="btn btn-ghost">Clear Key</button>
+        <button id="saveKeyBtn" class="btn btn-primary">Save &amp; Re-Analyze</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
